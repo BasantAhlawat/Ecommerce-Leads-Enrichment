@@ -1,0 +1,55 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        INSTALL_PLAYWRIGHT: "false"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LEE_DATABASE_URL: ${LEE_DATABASE_URL:-sqlite:////app/data/leads.db}
+    ports:
+      - "127.0.0.1:8000:8000"   # local only; put auth in front before exposing
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./config:/app/config:ro
+    restart: unless-stopped
+
+  # Optional self-hosted meta search:  docker compose --profile search up
+  # then set LEE_SEARXNG_URL=http://searxng:8080 in .env
+  searxng:
+    image: searxng/searxng:latest
+    profiles: ["search"]
+    volumes:
+      - ./searxng:/etc/searxng
+    ports:
+      - "127.0.0.1:8888:8080"
+    restart: unless-stopped
+
+  # Optional self-hosted email verifier (open source, AGPL):  docker compose --profile verify up
+  # then set LEE_REACHER_URL=http://reacher:8080. Needs outbound port 25 and a clean IP (e.g. a VPS).
+  reacher:
+    image: reacherhq/backend:latest
+    profiles: ["verify"]
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
+  # Optional PostgreSQL:  docker compose --profile postgres up
+  # then set LEE_DATABASE_URL=postgresql+psycopg://leads:leads@postgres:5432/leads
+  # (and add psycopg[binary] to requirements.txt)
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: leads
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-leads}
+      POSTGRES_DB: leads
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,135 @@
+# Registry of "important points" a business website can have. Domain files (config/domains/<domain>.yaml)
+# list which of these points are required / recommended for each Business Type.
+#
+#   label:    text written to the "Important Points of Business" column and to "Reasons of Outreach"
+#   checks:   audit findings (category.check) that prove the point is MISSING when they fire
+#   positive: audit findings that confirm the point is present (used as detail text only)
+#
+# Status per website: missing (a check fired) | present (checks ran, none fired) | not checked (checks disabled / not run)
+
+# ---------------------------------------------------------------- generic e-commerce
+buy_flow:
+  label: "Visible prices and a working add-to-cart / checkout"
+  checks: [conversion.no_add_to_cart, conversion.price_hidden, conversion.quote_only, conversion.cart_unreachable, conversion.add_to_cart_failed]
+  positive: [conversion.ok]
+express_checkout:
+  label: "Express payment options (Shop Pay / PayPal / Apple Pay / BNPL)"
+  checks: [conversion.no_express_pay]
+search_and_filters:
+  label: "Site search and collection filters"
+  checks: [conversion.no_search, conversion.no_collection_filters]
+customer_reviews:
+  label: "Credible customer reviews"
+  checks: [trust.no_reviews, trust.review_trust_signals]
+  positive: [trust.reviews_ok]
+contact_and_about:
+  label: "Contact details and an About page"
+  checks: [trust.no_contact_info, trust.no_about_page]
+secure_site:
+  label: "HTTPS everywhere"
+  checks: [trust.no_https]
+product_media:
+  label: "High-quality, authentic product images / video"
+  checks: [trust.stock_images, trust.ai_image_metadata, trust.low_image_quality, trust.no_product_video, product_quality.few_images, product_quality.low_res_images]
+  positive: [trust.video_reviews]
+page_speed:
+  label: "Fast, stable page load (server, LCP, layout shift, JavaScript)"
+  checks: [performance.slow_server, performance.slow_lcp, performance.layout_shift, performance.long_tasks, performance.console_errors, performance.slow_click_navigation, performance.heavy_images, performance.images_without_dimensions, performance.no_lazy_loading]
+  positive: [performance.lcp_ok]
+return_policy:
+  label: "Clear return / refund policy and guarantee"
+  checks: [transparency.no_return_policy, transparency.vague_return_policy, transparency.no_guarantee]
+  positive: [transparency.returns_ok]
+shipping_info:
+  label: "Shipping times, carriers and tracking"
+  checks: [transparency.no_shipping_info, transparency.no_shipping_carrier]
+  positive: [transparency.carriers_ok]
+payment_methods:
+  label: "Accepted payment methods shown"
+  checks: [transparency.no_payment_methods]
+  positive: [transparency.payments_ok]
+support_channels:
+  label: "Clear customer support channels (phone, email, form, hours)"
+  checks: [transparency.no_support_channel]
+  positive: [transparency.support_ok]
+product_content:
+  label: "Complete product descriptions, specifications, FAQ, size guide"
+  checks: [product_quality.short_descriptions, product_quality.no_faq, product_quality.no_specs, product_quality.no_size_guide]
+  positive: [product_quality.ok]
+support_automation:
+  label: "Chatbot / automated customer support"
+  checks: [engagement.no_chat, engagement.chat_not_ai, engagement.chatbot_probe]
+  positive: [engagement.chat_vendor, engagement.chatbot_ok]
+help_center:
+  label: "Help center / FAQ and product Q&A"
+  checks: [engagement.no_help_center, engagement.no_product_qa, engagement.no_product_finder]
+mobile_ui:
+  label: "Mobile-friendly, consistent UI"
+  checks: [ui.no_viewport, ui.many_fonts, ui.tiny_text, ui.horizontal_overflow, ui.small_tap_targets, ui.low_contrast, ui.broken_images, ui.inconsistent_buttons, ui.visual_rating]
+  positive: [ui.visual_ok]
+seo_basics:
+  label: "SEO basics (structured data, meta tags, sitemap, no broken links)"
+  checks: [seo.no_structured_data, seo.duplicate_titles, seo.broken_links, seo.missing_meta, seo.missing_h1, seo.images_without_alt, seo.no_sitemap, seo.no_canonical]
+retention_tools:
+  label: "Retention tools (email capture, loyalty, subscriptions, recommendations)"
+  checks: [retention.no_bundles, retention.no_recommendations, retention.no_subscriptions, retention.no_loyalty, retention.no_email_capture]
+
+# ---------------------------------------------------------------- healthcare / services (app/pipeline/audit/business.py)
+appointment_booking:
+  label: "Online appointment booking / scheduling"
+  checks: [business.no_appointment_booking]
+  positive: [business.appointment_booking_ok]
+online_consultation:
+  label: "Telehealth / online consultation option"
+  checks: [business.no_online_consultation]
+  positive: [business.online_consultation_ok]
+team_profiles:
+  label: "Doctor / specialist / team profiles"
+  checks: [business.no_team_profiles]
+  positive: [business.team_profiles_ok]
+emergency_contact:
+  label: "Emergency / 24x7 contact clearly shown"
+  checks: [business.no_emergency_contact]
+  positive: [business.emergency_contact_ok]
+insurance_info:
+  label: "Insurance / payment coverage information"
+  checks: [business.no_insurance_info]
+  positive: [business.insurance_info_ok]
+patient_portal:
+  label: "Patient portal / online reports"
+  checks: [business.no_patient_portal]
+  positive: [business.patient_portal_ok]
+prescription_upload:
+  label: "Prescription upload"
+  checks: [business.no_prescription_upload]
+  positive: [business.prescription_upload_ok]
+privacy_policy:
+  label: "Privacy policy published"
+  checks: [business.no_privacy_policy]
+  positive: [business.privacy_policy_ok]
+location_and_hours:
+  label: "Location, map and opening hours"
+  checks: [business.no_location_hours]
+  positive: [business.location_hours_ok]
+services_overview:
+  label: "Services / treatments / departments overview"
+  checks: [business.no_services_overview]
+  positive: [business.services_overview_ok]
+
+# ---------------------------------------------------------------- B2B: manufacturer / distributor / wholesaler
+quote_request:
+  label: "Request-a-quote / B2B enquiry form"
+  checks: [business.no_quote_request]
+  positive: [business.quote_request_ok]
+certifications:
+  label: "Certifications / accreditations shown (ISO, FDA, CE, GMP...)"
+  checks: [business.no_certifications]
+  positive: [business.certifications_ok]
+product_documentation:
+  label: "Downloadable catalogue / spec sheets / brochures"
+  checks: [business.no_product_documentation]
+  positive: [business.product_documentation_ok]
+wholesale_terms:
+  label: "Wholesale / trade terms (MOQ, bulk pricing, dealer login)"
+  checks: [business.no_wholesale_terms]
+  positive: [business.wholesale_terms_ok]

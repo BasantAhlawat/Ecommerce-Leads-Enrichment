@@ -1,0 +1,84 @@
+# Role/title vocabulary and decision-maker priorities.
+# Edit freely: no code changes needed.
+
+# canonical title -> phrases that map to it (case-insensitive, matched longest-first)
+titles:
+  Practice Owner: ["practice owner"]
+  Owner: ["owner", "co-owner", "co owner", "proprietor", "owner/operator", "owner-operator", "business owner", "proud owner"]
+  Founder: ["founder", "co-founder", "cofounder", "co founder", "founding partner"]
+  CEO: ["ceo", "chief executive officer", "chief executive"]
+  President: ["president"]
+  Vice President: ["vice president", "vp"]
+  Managing Director: ["managing director"]
+  Managing Partner: ["managing partner"]
+  Principal: ["principal"]
+  Partner: ["partner"]
+  General Manager: ["general manager"]
+  Hotel Manager: ["hotel manager"]
+  Restaurant Manager: ["restaurant manager"]
+  Store Manager: ["store manager", "shop manager"]
+  Practice Manager: ["practice manager"]
+  Office Manager: ["office manager", "clinic manager", "clinic director"]
+  Marketing Manager: ["marketing manager", "marketing director", "director of marketing", "head of marketing"]
+  Operations Manager: ["operations manager", "director of operations", "coo", "chief operating officer"]
+  Manager: ["manager"]
+  Director: ["director"]
+  Broker of Record: ["broker of record", "broker/owner", "broker-owner"]
+  Managing Broker: ["managing broker", "principal broker"]
+  Broker: ["broker", "real estate broker"]
+  Dentist: ["dentist", "dds", "dmd", "d.d.s.", "d.m.d.", "general dentist", "orthodontist", "periodontist", "endodontist", "prosthodontist", "pediatric dentist", "dental surgeon"]
+  Doctor: ["physician", "doctor", "chiropractor", "optometrist", "veterinarian", "physiotherapist", "naturopathic doctor"]
+  Lawyer: ["lawyer", "attorney", "barrister", "solicitor"]
+  Head Chef: ["head chef", "executive chef", "chef"]
+  # Detected but treated as non-decision-makers
+  Assistant Manager: ["assistant manager"]
+  Staff: ["hygienist", "dental hygienist", "receptionist", "dental assistant", "assistant", "coordinator", "stylist", "technician", "sales representative", "realtor", "agent", "associate", "therapist", "server", "cook", "barista"]
+
+# Titles below this list are always ranked last.
+non_decision_makers: ["Staff", "Assistant Manager"]
+
+generic_priority:
+  - Owner
+  - Practice Owner
+  - Founder
+  - President
+  - CEO
+  - Managing Director
+  - Managing Partner
+  - Principal
+  - Partner
+  - General Manager
+  - Manager
+  - Director
+  - Marketing Manager
+  - Practice Manager
+  - Office Manager
+  - Operations Manager
+  - Vice President
+
+# First matching category wins (order matters). `match` = regex fragments, matched at word starts.
+categories:
+  dental:
+    match: ["dentist", "dental", "orthodont", "denture", "endodont", "periodont", "teeth"]
+    priority: [Owner, Practice Owner, Dentist, Founder, Principal, Practice Manager, Office Manager, Manager]
+  medical:
+    match: ["clinic", "medical", "physio", "chiropract", "optometr", "veterinar", "doctor", "health"]
+    priority: [Owner, Founder, Doctor, Principal, Practice Manager, Office Manager, Manager]
+  hotel:
+    match: ["hotel", "motel", "inn\\b", "resort", "lodge", "hostel", "bed (and|&) breakfast"]
+    priority: [Owner, General Manager, Hotel Manager, Marketing Manager, Manager, Director]
+  real_estate:
+    match: ["real estate", "realt", "brokerage", "property management"]
+    priority: [Owner, Founder, Broker of Record, Managing Broker, Broker, President, Manager]
+  salon:
+    match: ["salon", "barber", "spa\\b", "beauty", "nail", "hair", "lash", "aesthetic"]
+    priority: [Owner, Founder, Manager, General Manager]
+  restaurant:
+    match: ["restaurant", "cafe", "café", "coffee", "bar\\b", "pub\\b", "bistro", "pizz", "grill", "bakery", "diner", "eatery", "sushi", "food", "brewery"]
+    priority: [Owner, Founder, General Manager, Restaurant Manager, Head Chef, Manager]
+  legal:
+    match: ["law", "lawyer", "attorney", "legal", "notary", "paralegal"]
+    priority: [Owner, Founder, Managing Partner, Partner, Principal, Lawyer, Office Manager]
+  store:
+    match: ["store", "shop", "boutique", "retail", "market", "outlet", "supply", "supplies"]
+    priority: [Owner, Founder, General Manager, Store Manager, Manager]

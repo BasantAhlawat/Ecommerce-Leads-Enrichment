@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lead Enrichment Engine</title>
+  <link rel="stylesheet" href="/static/styles.css?v=13">
+</head>
+<body>
+<header>
+  <h1>Lead Enrichment Engine</h1>
+  <nav aria-label="Sections">
+    <button class="tab active" data-page="settings" aria-current="page">Settings</button>
+    <button class="tab" data-page="editor">Email templates</button>
+  </nav>
+</header>
+
+<main>
+  <div id="page-settings" class="page active settings">
+    <section class="card" aria-labelledby="fields-title">
+      <div class="row">
+        <h2 id="fields-title">Excel columns</h2>
+        <span id="fields-msg" class="muted" role="status"></span>
+      </div>
+      <p class="muted">Checked columns are filled in the output workbook on the next run.</p>
+      <ul id="fields" class="toggle-list"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="template-title">
+      <div class="row">
+        <h2 id="template-title">Email template</h2>
+        <span id="template-msg" class="muted" role="status"></span>
+      </div>
+      <label class="field-label" for="template-select">Template used for the "Email Message" column</label>
+      <select id="template-select"></select>
+      <ul id="template-tags" class="tag-list" aria-label="Template tags"></ul>
+      <pre id="template-preview" class="template-preview"></pre>
+      <p class="muted">Create and edit templates in the <b>Email templates</b> tab.</p>
+
+      <div class="row filter-row">
+        <h2 id="filter-title">Website filter</h2>
+        <span id="filter-msg" class="muted" role="status"></span>
+      </div>
+      <label class="field-label"><input id="ecommerce-only" type="checkbox" aria-describedby="filter-help"> Only process e-commerce websites</label>
+      <p id="filter-help" class="muted">Detected from store signals (store platform, product catalog, product data, add-to-cart, cart page), not AI. Other websites are marked Skipped. Applies to the next run.</p>
+    </section>
+  </div>
+
+  <div id="page-editor" class="page editor">
+    <section class="card" aria-labelledby="list-title">
+      <div class="row">
+        <h2 id="list-title">Templates</h2>
+        <button id="new-template" type="button">New</button>
+      </div>
+      <ul id="template-list" class="template-list"></ul>
+    </section>
+
+    <section class="card" aria-labelledby="edit-title">
+      <div class="row">
+        <h2 id="edit-title">New template</h2>
+        <span id="edit-msg" class="muted" role="status"></span>
+      </div>
+      <form id="template-form" novalidate>
+        <label class="field-label" for="edit-name">Name</label>
+        <input id="edit-name" maxlength="120" required autocomplete="off">
+
+        <label class="field-label" for="edit-tags">Tags (comma separated)</label>
+        <input id="edit-tags" placeholder="e.g. cold, first-touch" autocomplete="off">
+        <ul id="edit-tag-chips" class="tag-list" aria-label="Tags"></ul>
+
+        <div class="row editor-toolbar">
+          <label class="field-label" for="edit-message">Message</label>
+          <select id="insert-field" aria-label="Insert field"></select>
+        </div>
+        <div class="message-wrap">
+          <textarea id="edit-message" rows="16" maxlength="20000" spellcheck="true"
+                    aria-describedby="message-help" aria-autocomplete="list" aria-controls="suggestions"></textarea>
+          <ul id="suggestions" class="suggestions hidden" role="listbox" aria-label="Field suggestions"></ul>
+        </div>
+        <p id="message-help" class="muted">Type <code>{</code> to pick a field. Add a fallback after a bar, e.g. <code>{first_name|there}</code>.</p>
+        <p id="unknown-fields" class="warn" role="alert"></p>
+
+        <h3 class="preview-title">Preview with sample data</h3>
+        <pre id="edit-preview" class="template-preview"></pre>
+
+        <div class="actions">
+          <button id="save-template" class="primary" type="submit">Save</button>
+          <button id="delete-template" type="button">Delete</button>
+        </div>
+      </form>
+    </section>
+  </div>
+</main>
+<script src="/static/app.js?v=15"></script>
+</body>
+</html>

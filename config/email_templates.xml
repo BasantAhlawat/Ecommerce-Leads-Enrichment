@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Email templates. The dashboard selects one; it fills the "Email Message" Excel column.
+
+  Placeholders (curly braces), optional fallback after "|":
+    {first_name}  {last_name}  {name}  {title}   - decision maker (blank when none was found)
+    {company}  {website}  {domain}
+    {personalized_line}                          - AI opener (blank when no valid personalization)
+  Example: Hi {first_name|there},
+  Unknown placeholders are left as written so typos are easy to spot.
+-->
+<templates selected="Free Audit Template">
+  <template>
+    <name>Personalized intro</name>
+    <tags>cold, first-touch, personalized</tags>
+    <message><![CDATA[Hi {first_name|there},
+
+{personalized_line}
+
+I'm Basant, founder of BrivoDigital. We help e-commerce brands like {company} turn more of their visitors into customers.
+
+Would it be worth a quick chat?
+
+Best,
+Basant]]></message>
+  </template>
+  <template>
+    <name>Free Audit Template</name>
+    <tags>FreeAudit, Standard</tags>
+    <message><![CDATA[Hi {first_name|there},
+
+{personalized_line|Getting visitors to a store is one thing. Turning them into customers is another.}
+
+I'm Basant, founder of BrivoDigital. We help e-commerce brands increase conversion rates by improving website UI experience, optimizing the buying journey and removing barriers to purchase.
+
+I'll audit your {company} website, find potential issues, fix them and explain it to you why & how it will perform better from your existing website and you have to pay only if you see improvement in conversion rates.
+
+Want me to send the audit? Just reply “yes.”
+
+Thanks,
+Basant]]></message>
+  </template>
+</templates>

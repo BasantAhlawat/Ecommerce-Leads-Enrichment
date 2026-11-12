@@ -1,0 +1,108 @@
+# Output columns. Each key is one column of the output workbook.
+# `enabled: false` columns are neither computed nor written (unless the input file already has
+# a column with the same label, which is then copied through untouched).
+# Input cells that are already filled are kept as-is and that field is not looked up again for the row.
+# `label` is the column header in the output file.
+#
+# Stage requirements (what has to run to fill a field):
+#   website            -> nothing extra (input URL, or web search when the input has only a name)
+#   country / state    -> site snapshot (Shopify /meta.json, JSON-LD address, footer address, phone, TLD)
+#   category           -> site snapshot (catalog product types, navigation, meta)
+#   sub_category       -> site snapshot (product niche inside the category)
+#   business_type      -> site snapshot (business model descriptions and shopping evidence)
+#   visitors / revenue -> web search (snippets from SimilarWeb/Growjo/ZoomInfo-type pages)
+#   est_revenue        -> web search first, then visitors x conversion_rate x avg_ticket
+#   avg_ticket_cost    -> site snapshot (catalog prices)
+#   decision_makers    -> full crawl + people + email discovery (+ optional web search)
+#   support_mails      -> full crawl
+#   social_handles     -> site snapshot (profile links), optional search fallback
+#   reasons_of_outreach-> site snapshot + audit (+ browser audit when enabled in audit.yaml); only the
+#                         Business Type's important points (config/domains/<category>.yaml) are reported
+#   important_points   -> same; every point of the Business Type with present / missing / not checked
+
+fields:
+  website:
+    enabled: true          # always written: it is the row key
+    label: "Website"
+  business_name:
+    enabled: true          # how to address the business; Shopify store name, og:site_name, else input name/domain
+    label: "Business Name"
+  country:
+    enabled: true
+    label: "Country"
+  state:
+    enabled: true
+    label: "State"
+  category:
+    enabled: true
+    label: "Category"
+  sub_category:
+    enabled: true
+    label: "Subcategory"
+  business_type:
+    enabled: true
+    label: "Business Type"
+    # Keyword fallback when AI classification is off. Keys must stay the eight fixed business types.
+    types:
+      Manufacturer / Producer: ["we manufacture", "manufacturer of", "manufacturers of", "our manufacturing", "manufacturing facility", "we are a manufacturer", "leading manufacturer", "our factory", "we produce", "in-house production"]
+      Distributor / Wholesaler: ["we distribute", "authorized distributor", "authorised distributor", "we are a distributor", "distribution company", "distributor of", "wholesale supplier", "wholesale only", "wholesale pricing", "wholesale prices", "bulk orders", "wholesaler", "we sell wholesale"]
+      Retailer / Reseller: ["authorized retailer", "authorised retailer", "authorized reseller", "authorised reseller", "online store", "shop now"]
+      Service Provider: ["our services", "book a consultation", "schedule an appointment", "book an appointment", "hospital", "clinic", "dental practice", "medical practice", "consulting services"]
+      Platform / Marketplace: ["multi-vendor marketplace", "online marketplace", "sell on our marketplace", "become a seller", "become a vendor"]
+      Product Developer / Provider: ["saas", "software platform", "download the app", "online course", "online courses", "digital products", "license key"]
+      Asset Owner / Lessor: ["for rent", "equipment rental", "vacation rental", "leasing", "rent our"]
+      Intermediary / Broker: ["brokerage", "insurance broker", "mortgage broker", "business broker", "on commission"]
+  ecommerce:
+    enabled: true
+    label: "E-commerce"   # Yes/No from store signals (platform, catalog, product data, cart), not AI
+  visitors:
+    enabled: true
+    label: "Visitors"
+  avg_ticket_cost:
+    enabled: true
+    label: "Avg. Ticket Cost"
+    statistic: median        # median | mean
+  revenue:
+    enabled: true
+    label: "Revenue"
+    search_queries:
+      - '"{brand}" "{domain}" reported revenue annual report'
+      - '"{brand}" annual revenue financial results'
+  est_revenue:
+    enabled: true
+    label: "Est Revenue"
+    search_queries:
+      - '"{brand}" "{domain}" estimated revenue'
+      - '"{brand}" revenue growjo OR zoominfo OR rocketreach'
+    conversion_rate: 0.015   # used only when no revenue figure is found online
+  decision_makers:
+    enabled: true
+    label: "Decision Maker Name:Contact Array"
+    roles: ["CEO", "Founder", "Co-Founder", "Owner", "CTO", "CMO", "COO", "President", "Managing Director"]
+    max: 5
+    format: "{role}:{email}"   # {role} {name} {email} {linkedin}
+  support_mails:
+    enabled: true
+    label: "Support Mails"
+  phone:
+    enabled: true
+    label: "Phone Number"
+  social_handles:
+    enabled: true
+    label: "Social Media Handles"
+    format: urls             # names (Linkedin, Facebook, ...) | urls
+    search_missing: true
+    search_platforms: [linkedin_company, instagram, facebook, x, youtube, tiktok, pinterest]
+  reasons_of_outreach:
+    enabled: false
+    label: "Reasons of Outreach"
+  personalized_line:
+    enabled: true
+    label: "personalized line"
+  email_message:
+    enabled: true
+    label: "Email Message"       # template selected in the dashboard, from config/email_templates.xml
+  important_points:
+    enabled: false
+    label: "Important Points of Business"
+    format: status           # status (label: present/missing/not checked) | missing (missing labels only) | labels

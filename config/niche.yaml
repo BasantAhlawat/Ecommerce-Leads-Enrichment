@@ -1,0 +1,19 @@
+# Dashboard Niche tab state.
+# active: selected product niches (empty = every niche); legacy single targets are also supported.
+# ecommerce_only: only process websites detected as online stores (platform, catalog, product data, cart).
+# groups: audit parameter groups used for Reasons of Outreach (required | recommended | off).
+# custom: niches added from the dashboard, per domain.
+active: []
+ecommerce_only: true
+groups:
+  conversion: required
+  trust: required
+  performance: required
+  transparency: required
+  product_quality: recommended
+  engagement: recommended
+  ui: recommended
+  seo: recommended
+  retention: recommended
+  business: 'off'
+custom: {}

@@ -1,0 +1,284 @@
+# "Reasons of Outreach" audit configuration.
+# Every check can be switched off; thresholds and vendor fingerprints live here so they can be tuned
+# without touching code. Categories are reported in `order`, findings inside a category by severity.
+
+classification:
+  enabled: true
+  url: "http://localhost:11434"
+  model: "gemma4:26b"
+  allow_cloud: false
+  timeout_s: 600             # local model: first request includes ~1 min model load
+  concurrency: 1
+  max_text_chars: 9000
+  min_confidence: 0.75
+
+opener:
+  enabled: true
+  max_chars: 320
+  min_confidence: 0.75
+  sender_disclosure: ""
+
+output:
+  max_findings: 14            # total findings written to the cell (highest priority first)
+  max_per_category: 4
+  include_scores: false       # append "(trust 42/100)" style scores to each category
+  separator: " | "
+
+sampling:
+  product_pages: 3            # product pages fetched statically (Shopify/Woo JSON reduces this to 1)
+  collection_pages: 1
+  image_samples: 8            # product images downloaded for quality analysis
+  link_check_sample: 20       # internal links HEAD-checked for broken links
+  link_check_interval: 0.5    # seconds between HEAD requests (politeness)
+  extra_pages:                # fetched when linked from the home page (first match per key)
+    cart: ["/cart", "/basket", "/checkout/cart"]
+    contact: ["/pages/contact", "/contact", "/contact-us", "/pages/contact-us"]
+    about: ["/pages/about", "/about", "/about-us", "/pages/about-us", "/pages/our-story"]
+    faq: ["/pages/faq", "/pages/faqs", "/faq", "/faqs", "/pages/help", "/help"]
+    shipping: ["/policies/shipping-policy", "/pages/shipping", "/shipping", "/pages/shipping-policy", "/shipping-policy"]
+    returns: ["/policies/refund-policy", "/pages/returns", "/returns", "/pages/refund-policy", "/refund-policy", "/pages/return-policy", "/return-policy"]
+    privacy: ["/policies/privacy-policy", "/privacy-policy", "/pages/privacy-policy", "/privacy"]
+    terms: ["/policies/terms-of-service", "/terms", "/pages/terms", "/terms-of-service", "/terms-and-conditions"]
+
+browser:                      # Playwright tier (Chromium). Set enabled: false for static-only audits.
+  enabled: true
+  headless: true
+  mobile: true                # 390x844 @3x, 4G throttling (adds ~15-25s)
+  desktop: true
+  nav_timeout_ms: 30000
+  settle_ms: 1500             # wait after load before reading web-vitals
+  click_paths: 3              # nav link, product card, add-to-cart -> cart
+  screenshots: true           # saved under data/screenshots/<job>/<row>/
+  chatbot_probe: false        # opens the chat widget and asks two questions (vendor adapters only)
+  vision_llm:                 # optional, local Ollama vision model rates the screenshots 1-10
+    enabled: false
+    url: "http://localhost:11434"
+    model: "qwen2.5vl:7b"
+    timeout_s: 120
+
+categories:                   # order here = report order within the same priority
+  business:        {label: "Business essentials",             priority: "Very high", weight: 0.0}  # feeds Business Type points only
+  conversion:      {label: "Conversion & purchasing friction", priority: "Very high", weight: 1.0}
+  trust:           {label: "Trust & credibility",             priority: "Very high", weight: 1.0}
+  performance:     {label: "Website performance",             priority: "Very high", weight: 1.0}
+  transparency:    {label: "Transparency",                    priority: "Very high", weight: 0.9}
+  product_quality: {label: "Product page quality",            priority: "High",      weight: 0.8}
+  engagement:      {label: "Customer engagement & AI",        priority: "High",      weight: 0.8}
+  ui:              {label: "UI & experience",                 priority: "High",      weight: 0.7}
+  seo:             {label: "SEO & technical",                 priority: "Medium-High", weight: 0.6}
+  retention:       {label: "Retention & upselling",           priority: "Medium",    weight: 0.5}
+
+priority_rank: {"Very high": 0, "High": 1, "Medium-High": 2, "Medium": 3, "Low": 4}
+
+checks:                       # false disables the check everywhere
+  business.no_appointment_booking: true    # used only when the Business Type profile lists the point
+  business.no_online_consultation: true
+  business.no_team_profiles: true
+  business.no_emergency_contact: true
+  business.no_insurance_info: true
+  business.no_patient_portal: true
+  business.no_prescription_upload: true
+  business.no_privacy_policy: true
+  business.no_location_hours: true
+  business.no_services_overview: true
+  business.no_quote_request: true
+  business.no_certifications: true
+  business.no_product_documentation: true
+  business.no_wholesale_terms: true
+  conversion.no_add_to_cart: true
+  conversion.price_hidden: true
+  conversion.quote_only: true
+  conversion.cart_unreachable: true
+  conversion.no_express_pay: true
+  conversion.no_collection_filters: true
+  conversion.add_to_cart_failed: true      # browser
+  conversion.no_search: true
+  trust.no_reviews: true
+  trust.review_trust_signals: true
+  trust.no_contact_info: true
+  trust.no_about_page: true
+  trust.no_https: true
+  trust.stock_images: true
+  trust.ai_image_metadata: true
+  trust.no_product_video: true
+  trust.low_image_quality: true
+  performance.slow_server: true
+  performance.slow_lcp: true               # browser
+  performance.layout_shift: true           # browser
+  performance.heavy_images: true
+  performance.images_without_dimensions: true
+  performance.no_lazy_loading: true
+  performance.slow_click_navigation: true  # browser
+  performance.console_errors: true         # browser
+  performance.long_tasks: true             # browser
+  transparency.no_return_policy: true
+  transparency.vague_return_policy: true
+  transparency.no_shipping_info: true
+  transparency.no_payment_methods: true
+  transparency.no_shipping_carrier: true
+  transparency.no_support_channel: true
+  transparency.no_guarantee: true
+  product_quality.short_descriptions: true
+  product_quality.few_images: true
+  product_quality.low_res_images: true
+  product_quality.no_faq: true
+  product_quality.no_specs: true
+  product_quality.no_size_guide: true
+  engagement.no_chat: true
+  engagement.chat_not_ai: true
+  engagement.chat_vendor: true
+  engagement.no_help_center: true
+  engagement.no_product_qa: true
+  engagement.no_product_finder: true
+  engagement.chatbot_probe: true           # browser, only when browser.chatbot_probe is on
+  ui.many_fonts: true                      # browser
+  ui.tiny_text: true                       # browser
+  ui.horizontal_overflow: true             # browser
+  ui.small_tap_targets: true               # browser
+  ui.low_contrast: true                    # browser (axe-core)
+  ui.broken_images: true                   # browser
+  ui.inconsistent_buttons: true            # browser
+  ui.no_viewport: true
+  ui.visual_rating: true                   # vision_llm only
+  seo.no_structured_data: true
+  seo.duplicate_titles: true
+  seo.broken_links: true
+  seo.missing_meta: true
+  seo.missing_h1: true
+  seo.images_without_alt: true
+  seo.no_sitemap: true
+  seo.no_canonical: true
+  retention.no_bundles: true
+  retention.no_recommendations: true
+  retention.no_subscriptions: true
+  retention.no_loyalty: true
+  retention.no_email_capture: true
+
+thresholds:
+  slow_ttfb_ms: 1200
+  very_slow_ttfb_ms: 2500
+  slow_html_fetch_ms: 3000
+  lcp_needs_improvement_ms: 2500
+  lcp_poor_ms: 4000
+  cls_needs_improvement: 0.10
+  cls_poor: 0.25
+  tbt_poor_ms: 600
+  long_tasks_poor: 8
+  image_total_mb_poor: 2.5
+  single_image_kb_poor: 500
+  image_load_poor_ms: 3000
+  click_nav_slow_ms: 3000
+  click_nav_very_slow_ms: 6000
+  description_min_words: 60
+  description_poor_words: 25
+  min_images_per_product: 3
+  min_image_px: 800
+  blur_variance_min: 60          # Laplacian variance below this = soft/blurred image
+  review_count_low: 10
+  stock_image_ratio_poor: 0.3
+  return_window_min_days: 14
+  max_font_families: 3
+  min_font_px: 12
+  tap_target_min_px: 40
+  broken_link_ratio_poor: 0.1
+  alt_missing_ratio_poor: 0.3
+  duplicate_title_ratio_poor: 0.3
+  image_ok_ratio: 0.7            # share of sampled images that must pass to count as "good"
+
+# Vendor fingerprints: substrings searched (case-insensitive) in page HTML / script URLs.
+signatures:
+  platforms:
+    shopify: ["cdn.shopify.com", "Shopify.theme", "shopify-section", "/cdn/shop/"]
+    woocommerce: ["woocommerce", "wc-add-to-cart", "wp-content/plugins/woocommerce"]
+    bigcommerce: ["bigcommerce.com", "cdn11.bigcommerce"]
+    magento: ["Magento_", "mage/", "static/version", "mage-init"]
+    wix: ["wix.com", "static.parastorage.com", "wixstatic"]
+    squarespace: ["squarespace.com", "static1.squarespace", "squarespace-cdn"]
+    prestashop: ["prestashop", "/modules/ps_"]
+    webflow: ["webflow.com", "assets.website-files.com"]
+    salesforce_cc: ["demandware.static", "demandware.net"]
+  reviews:
+    judge_me: ["judge.me", "judgeme"]
+    yotpo: ["yotpo"]
+    loox: ["loox.io", "loox-"]
+    okendo: ["okendo"]
+    stamped: ["stamped.io"]
+    trustpilot: ["trustpilot"]
+    reviews_io: ["reviews.io", "reviews.co.uk"]
+    google_reviews: ["google-reviews", "googlereviews", "elfsight-google-reviews"]
+    klaviyo_reviews: ["klaviyo-reviews", "static.klaviyo.com/onsite/js/reviews"]
+    junip: ["junip.co"]
+    rivyo: ["rivyo"]
+    ali_reviews: ["alireviews", "ali-reviews"]
+    feefo: ["feefo"]
+    bazaarvoice: ["bazaarvoice"]
+    powerreviews: ["powerreviews"]
+  video_reviews:
+    tolstoy: ["gotolstoy", "tolstoy"]
+    videowise: ["videowise"]
+    loox_video: ["loox.io/widget/video"]
+    okendo_video: ["okendo-media"]
+    vimotia: ["vimotia"]
+  chat:                      # ai: native | addon | rules | human
+    gorgias:        {patterns: ["gorgias"], ai: addon}
+    tidio:          {patterns: ["tidio"], ai: addon}
+    intercom:       {patterns: ["intercom.io", "intercomcdn", "widget.intercom"], ai: addon}
+    zendesk:        {patterns: ["zdassets", "zendesk", "zopim"], ai: addon}
+    crisp:          {patterns: ["crisp.chat"], ai: addon}
+    tawk:           {patterns: ["tawk.to"], ai: rules}
+    drift:          {patterns: ["drift.com", "js.driftt"], ai: addon}
+    livechat:       {patterns: ["livechatinc", "livechat"], ai: addon}
+    shopify_inbox:  {patterns: ["shopify-chat", "inbox.shopify", "shopifycloud/shopify-chat"], ai: rules}
+    hubspot:        {patterns: ["js.hs-scripts", "hubspot"], ai: addon}
+    freshchat:      {patterns: ["freshchat", "wchat.freshchat"], ai: addon}
+    rep_ai:         {patterns: ["rep.ai", "hellorep"], ai: native}
+    octane_ai:      {patterns: ["octaneai", "octane.ai"], ai: native}
+    siena:          {patterns: ["siena.cx", "sienaai"], ai: native}
+    ada:            {patterns: ["ada.support", "static.ada.support"], ai: native}
+    zowie:          {patterns: ["zowie"], ai: native}
+    kustomer:       {patterns: ["kustomer"], ai: addon}
+    gladly:         {patterns: ["gladly.com"], ai: addon}
+    reamaze:        {patterns: ["reamaze"], ai: addon}
+    chatra:         {patterns: ["chatra.io"], ai: rules}
+    smartsupp:      {patterns: ["smartsupp"], ai: addon}
+    whatsapp:       {patterns: ["wa.me/", "api.whatsapp.com"], ai: human}
+    messenger:      {patterns: ["connect.facebook.net", "fb-customerchat"], ai: human}
+    tiledesk:       {patterns: ["tiledesk"], ai: native}
+    manifest_ai:    {patterns: ["manifest-ai", "getmanifest"], ai: native}
+  product_finder: ["octaneai", "revenuehunt", "product-quiz", "productquiz", "quiz-kit", "visually.io", "lantern"]
+  help_center: ["/help", "help-center", "helpcenter", "support-center", "/support", "knowledge-base", "/faq"]
+  product_qa: ["product-questions", "questions-answers", "q&a", "ask a question", "faqpage"]
+  subscriptions: ["rechargepayments", "recharge", "skio", "appstle", "bold-subscriptions", "boldapps", "ordergroove",
+                  "loop-subscriptions", "loopwork", "seal-subscriptions", "subscribe & save", "subscribe and save",
+                  "paywhirl", "smartrr", "stay.ai", "yotpo-subscriptions"]
+  bundles: ["bundle", "rebuy", "reconvert", "bundler", "fast-bundle", "pickystory", "kaching-bundles"]
+  recommendations: ["you may also like", "frequently bought together", "customers also bought", "complete the look",
+                    "recommended for you", "related products", "pairs well with", "rebuy", "limespot", "nosto",
+                    "recommendation", "also-bought", "product-recommendations"]
+  loyalty: ["smile.io", "loyaltylion", "yotpo-loyalty", "swell", "rivo", "stamped-loyalty", "rewards program",
+            "loyalty program", "earn points", "joy-loyalty", "growave"]
+  email_capture: ["klaviyo", "privy", "omnisend", "mailchimp", "justuno", "optimonk", "wisepops", "newsletter",
+                  "attentive", "postscript"]
+  express_pay: ["shop pay", "shopify-payment-button", "paypal", "apple pay", "applepay", "google pay", "gpay",
+                "amazon pay", "shop-pay", "dynamic-checkout"]
+  payment_methods: ["visa", "mastercard", "american express", "amex", "paypal", "shop pay", "apple pay", "google pay",
+                    "klarna", "afterpay", "affirm", "sezzle", "clearpay", "discover", "diners", "jcb", "unionpay",
+                    "stripe", "venmo", "amazon pay", "ideal", "bancontact", "sofort", "upi", "razorpay", "paytm"]
+  bnpl: ["klarna", "afterpay", "affirm", "sezzle", "clearpay", "zip pay", "splitit"]
+  shipping_carriers: ["ups", "fedex", "dhl", "usps", "royal mail", "canada post", "australia post", "dpd", "hermes",
+                      "evri", "purolator", "aramex", "gls", "tnt", "bluedart", "delhivery", "la poste", "postnl"]
+  tracking: ["aftership", "route.com", "routeapp", "parcelpanel", "17track", "trackingmore", "shipstation", "narvar"]
+  trust_badges: ["mcafee secure", "norton secured", "trustedsite", "ssl secure", "secure checkout", "money-back",
+                 "money back guarantee", "satisfaction guaranteed", "verified buyer", "verified purchase"]
+  guarantee: ["money-back", "money back", "satisfaction guarantee", "guaranteed", "risk-free", "risk free",
+              "free returns", "hassle-free returns", "no questions asked"]
+  stock_image_hosts: ["shutterstock", "istockphoto", "gettyimages", "adobestock", "stock.adobe", "depositphotos",
+                      "dreamstime", "123rf", "unsplash.com", "pexels.com", "pixabay.com", "freepik", "alamy"]
+  stock_filename: ["shutterstock_", "istockphoto-", "adobestock_", "depositphotos_", "gettyimages-", "dreamstime_",
+                   "123rf", "pexels-", "unsplash"]
+  ai_image_markers: ["midjourney", "dall-e", "dalle", "stable diffusion", "firefly", "generated by ai", "ai-generated",
+                     "leonardo.ai", "c2pa"]
+  size_guide: ["size guide", "size chart", "sizing", "fit guide", "measurements"]
+  specs: ["specifications", "specs", "technical details", "dimensions", "materials", "ingredients", "compare"]
+  faq: ["faq", "frequently asked", "faqpage"]
+  search: ["type=\"search\"", "role=\"search\"", "/search", "search-form", "predictive-search", "name=\"q\""]

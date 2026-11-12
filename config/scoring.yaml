@@ -1,0 +1,56 @@
+# Scoring weights. These are internal ranking signals, not precise probabilities.
+
+person_confidence:          # summed, then clamped to 0..100 and divided by 100
+  website_role: 50          # official website explicitly gives the person a title
+  website_mention: 15       # person appears on the official website
+  structured_data: 10       # person appears in JSON-LD/schema.org on the website
+  linkedin_confirms: 25     # public LinkedIn search result ties person to the business
+  search_confirms: 10       # public search result ties person to the business
+
+email_confidence:
+  published_on_website: 60  # email literally appears on the official website
+  published_in_search: 35   # email appears in a public search-result snippet
+  generated_base: 10        # generated from a known person + domain
+  person_domain_match: 15   # email local part matches the person AND domain is the business domain
+  observed_pattern: 15      # domain's email pattern was observed and the candidate follows it
+  mx_exists: 5
+  smtp_valid: 5
+  generic_mailbox: -5       # info@, contact@ ... (still useful, but not a person)
+  freemail: -5              # gmail.com etc.
+
+website_quality:            # start at 100 and subtract penalties (higher = better website)
+  no_https: 20
+  no_viewport: 25           # likely poor mobile experience
+  slow_over_3s: 10
+  slow_over_6s: 20
+  heavy_page_over_3mb: 5
+  copyright_2_plus_years_old: 15
+  copyright_4_plus_years_old: 25
+  no_cta: 15                # no tel: link, form or booking/contact call to action
+  no_title: 5
+  no_meta_description: 5
+  flash: 20
+  table_layout: 10
+  old_jquery: 5
+  no_favicon: 3
+
+lead_quality:               # 0..100, higher = better prospect for website outreach
+  website_opportunity: 40   # full points if website missing, else scaled by (100 - website_quality)/100
+  reviews: 15               # scaled by review_count / reviews_full_at
+  reviews_full_at: 200
+  rating: 8                 # >= rating_high gets full, >= rating_mid half
+  rating_high: 4.5
+  rating_mid: 4.0
+  category: 7               # multiplied by category_weights (default_category_weight if no match)
+  decision_maker: 15        # scaled by person confidence
+  email: 15                 # public/valid email full, generated-with-pattern partial
+  default_category_weight: 0.5
+  category_weights:
+    dental: 1.0
+    medical: 0.9
+    real_estate: 0.9
+    legal: 0.9
+    salon: 0.8
+    restaurant: 0.7
+    hotel: 0.7
+    store: 0.6

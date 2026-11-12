@@ -1,0 +1,43 @@
+# Healthcare domain (Category "Health & Wellness" in config/categories.yaml -> file name health_wellness.yaml).
+# Point keys are defined in points.yaml. `required` points are reported first in Reasons of Outreach.
+# Business types that are discovered but not listed here are appended automatically at the end of
+# `business_types` with `needs_review: true` and the `default_points` - review and adjust them.
+domain: Health & Wellness
+default_points:
+  required: [support_channels, contact_and_about, privacy_policy, page_speed, mobile_ui, secure_site]
+  recommended: [support_automation, customer_reviews, seo_basics, location_and_hours]
+business_types:
+  Hospital:
+    required: [appointment_booking, emergency_contact, team_profiles, services_overview, support_channels, support_automation, location_and_hours, insurance_info, privacy_policy, page_speed, mobile_ui]
+    recommended: [patient_portal, online_consultation, customer_reviews, seo_basics, contact_and_about]
+  Clinic:
+    required: [appointment_booking, team_profiles, services_overview, support_channels, location_and_hours, privacy_policy, page_speed, mobile_ui]
+    recommended: [support_automation, online_consultation, insurance_info, customer_reviews, patient_portal, seo_basics]
+  Pharmacy:
+    required: [buy_flow, prescription_upload, support_channels, shipping_info, return_policy, payment_methods, privacy_policy, page_speed, mobile_ui, secure_site]
+    recommended: [support_automation, customer_reviews, search_and_filters, location_and_hours, seo_basics]
+  Diagnostic Lab:
+    required: [appointment_booking, patient_portal, services_overview, location_and_hours, support_channels, privacy_policy, page_speed, mobile_ui]
+    recommended: [support_automation, insurance_info, customer_reviews, certifications, seo_basics]
+  Manufacturer:
+    required: [product_documentation, certifications, quote_request, contact_and_about, support_channels, page_speed, mobile_ui, seo_basics]
+    recommended: [product_content, support_automation, customer_reviews, wholesale_terms]
+  Distributor:
+    required: [product_content, quote_request, wholesale_terms, certifications, contact_and_about, support_channels, page_speed, mobile_ui]
+    recommended: [search_and_filters, product_documentation, support_automation, seo_basics]
+  Wholesaler:
+    required: [wholesale_terms, quote_request, product_content, contact_and_about, support_channels, shipping_info, page_speed, mobile_ui]
+    recommended: [search_and_filters, certifications, support_automation, seo_basics]
+  Product E-commerce:
+    required: [buy_flow, customer_reviews, return_policy, shipping_info, payment_methods, support_channels, product_content, certifications, page_speed, mobile_ui, secure_site]
+    recommended: [express_checkout, search_and_filters, support_automation, product_media, help_center, seo_basics, retention_tools]
+  Service Provider:
+    required: [services_overview, appointment_booking, online_consultation, team_profiles, support_channels, privacy_policy, page_speed, mobile_ui]
+    recommended: [support_automation, customer_reviews, location_and_hours, seo_basics]
+  Marketplace:
+    required: [buy_flow, search_and_filters, customer_reviews, return_policy, shipping_info, payment_methods, support_channels, page_speed, mobile_ui, secure_site]
+    recommended: [help_center, support_automation, certifications, seo_basics]
+  Skincare and Dermatologist:
+    needs_review: true
+    required: [support_channels, contact_and_about, privacy_policy, page_speed, mobile_ui, secure_site]
+    recommended: [support_automation, customer_reviews, seo_basics, location_and_hours]

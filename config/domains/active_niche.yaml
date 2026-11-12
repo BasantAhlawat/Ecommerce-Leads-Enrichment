@@ -1,0 +1,4 @@
+# Active target niche (set from the dashboard). Empty = process every business type.
+active:
+  domain_file: health_wellness.yaml
+  business_type: Skincare and Dermatologist

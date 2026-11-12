@@ -1,0 +1,31 @@
+# Auto-created 2026-11-07 for Category "Digital & Subscriptions" from default.yaml - review the point lists.
+domain: Digital & Subscriptions
+
+default_points:
+  required:
+  - buy_flow
+  - customer_reviews
+  - return_policy
+  - shipping_info
+  - payment_methods
+  - support_channels
+  - product_content
+  - page_speed
+  - mobile_ui
+  - secure_site
+  recommended:
+  - express_checkout
+  - search_and_filters
+  - support_automation
+  - product_media
+  - help_center
+  - seo_basics
+  - retention_tools
+  - contact_and_about
+
+business_types:
+  # auto-added 2026-11-07 - needs review
+  Clinic:
+    needs_review: true
+    required: [buy_flow, customer_reviews, return_policy, shipping_info, payment_methods, support_channels, product_content, page_speed, mobile_ui, secure_site]
+    recommended: [express_checkout, search_and_filters, support_automation, product_media, help_center, seo_basics, retention_tools, contact_and_about]
