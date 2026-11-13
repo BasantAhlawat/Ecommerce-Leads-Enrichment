@@ -12,10 +12,7 @@ from app.pipeline.business_profiles import format_points
 from app.pipeline.extractors import classify_social, clean_social_url
 from app.pipeline.firmographics import country_name
 
-GENERIC_LOCALS = ("support", "info", "hello", "help", "sales", "contact", "service", "customerservice", "care",
-                  "orders", "team", "admin", "office", "enquiries", "inquiries", "returns", "shop", "store", "hey",
-                  "hi", "howdy", "cs", "customercare", "customer-care", "customer.service", "wholesale", "press",
-                  "media", "marketing", "partnerships", "collabs", "collab", "pr", "feedback", "mail", "email")
+WEBSITE_SOURCES = {"website", "pdf", "jsonld"}
 PLATFORM_LABELS = {"linkedin_company": "Linkedin", "linkedin_person": "Linkedin", "facebook": "Facebook",
                    "instagram": "Instagram", "x": "X/Twitter", "youtube": "Youtube", "tiktok": "Tiktok",
                    "pinterest": "Pinterest"}
@@ -51,6 +48,11 @@ def input_columns(original: list[str], fields_cfg: dict[str, Any]) -> dict[str, 
             taken.add(existing)
             mapping[key] = existing
     return mapping
+
+
+def source_columns(original: list[str], fields_cfg: dict[str, Any]) -> dict[str, str]:
+    """Field key -> input column for every field, enabled or not."""
+    return input_columns(original, {k: {**(v or {}), "enabled": True} for k, v in fields_cfg.items()})
 
 
 def prefilled_fields(original_row: dict[str, Any], columns: dict[str, str]) -> set[str]:
@@ -93,23 +95,6 @@ async def search_missing_socials(search, brand: str, domain: str, existing: list
             found.append(SocialProfile(platform=platform, url=url, name=result.title, source=result.url, source_type="search"))
             break
     return found
-
-
-def _support_mails(emails: list[str], domain: str) -> list[str]:
-    label = domain.split(".")[0] if domain else ""
-
-    def generic(local: str) -> bool:
-        local = local.split("+")[0]
-        return local in GENERIC_LOCALS or (bool(label) and local == label)
-
-    out = []
-    for e in emails:
-        local, _, dom = e.lower().partition("@")
-        if (dom == domain or dom.endswith("." + domain) or not domain) and generic(local):
-            out.append(e.lower())
-    if not out:
-        out = [e.lower() for e in emails if generic(e.lower().split("@")[0])]
-    return sorted(dict.fromkeys(out))
 
 
 def _social_handles(socials: list[SocialProfile], fmt: str) -> str:
@@ -201,9 +186,10 @@ def resolve_fields(fields_cfg: dict[str, Any], *, business: Business, snap: Site
         elif key == "decision_makers":
             out[key] = _decision_makers(people, records, cfg)
         elif key == "support_mails":
-            emails = list(dict.fromkeys([*(snap.emails if snap else []), *crawl_emails,
-                                         *(r.email for r in records if r.source_type != "generated")]))
-            out[key] = ", ".join(_support_mails(emails, domain))
+            # Every address published on the website, unfiltered, in the order found.
+            emails = [*(snap.emails if snap else []), *crawl_emails,
+                      *(r.email for r in records if r.source_type in WEBSITE_SOURCES)]
+            out[key] = ", ".join(dict.fromkeys(e.lower() for e in emails))
         elif key == "phone":
             phones: dict[str, str] = {}
             for phone in [*(snap.phones if snap else []), *(crawl_phones or []), business.phone]:

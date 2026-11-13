@@ -52,6 +52,7 @@ def decode_cfemail(hex_string: str) -> str | None:
 
 def _strip_glued_prefix(local: str) -> str:
     """'phone416-489-7663emailinfo' -> 'info' (page text glued in front of the address)."""
+    local = re.sub(r"^(?:u00[0-9a-f]{2})+", "", local)  # JSON-escaped '>' etc. left in front, e.g. 'u003ecompany'
     phone = list(re.finditer(r"\d{3}[-. )]*\d{3}[-. ]?\d{4}", local))
     if phone and phone[-1].end() < len(local):
         local = local[phone[-1].end():]

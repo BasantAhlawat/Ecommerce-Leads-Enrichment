@@ -4,7 +4,7 @@
 # groups: audit parameter groups used for Reasons of Outreach (required | recommended | off).
 # custom: niches added from the dashboard, per domain.
 active: []
-ecommerce_only: true
+ecommerce_only: false
 groups:
   conversion: required
   trust: required

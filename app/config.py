@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     smtp_backoff_base: float = 10.0
     smtp_max_probes_per_domain: int = 6
     smtp_max_candidates_per_person: int = 3
+    millionverifier_api_key: str = ""  # Verified Email column; set LEE_MILLIONVERIFIER_API_KEY in .env
+    millionverifier_timeout: int = 10  # seconds MillionVerifier waits on the recipient server (2-60)
 
     # Jobs
     max_attempts: int = 3
@@ -180,6 +182,8 @@ FIELD_STAGES: dict[str, set[str]] = {
     "est_revenue": {"search", "snapshot"},
     "decision_makers": {"crawl", "people", "emails"},
     "support_mails": {"crawl"},
+    "verified_email": {"verified_email"},
+    "verified_email_outcome": {"verified_email"},
     "phone": {"crawl"},
     "social_handles": {"snapshot"},
     "reasons_of_outreach": {"snapshot", "audit"},

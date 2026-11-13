@@ -13,7 +13,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sess
 from app.models import Business
 
 STATUSES = ["pending", "discovering_website", "sampling", "auditing", "crawling", "finding_person", "finding_email",
-            "firmographics", "verifying", "completed", "failed", "skipped", "duplicate"]
+            "firmographics", "verifying", "completed", "cancelled", "failed", "skipped", "duplicate"]
 IN_PROGRESS = ["discovering_website", "sampling", "auditing", "crawling", "finding_person", "finding_email",
                "firmographics", "verifying"]
 
@@ -30,7 +30,7 @@ class Job(Base):
     __tablename__ = "jobs"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     filename: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|running|paused|completed
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending|running|paused|cancelled|completed
     original_columns: Mapped[list] = mapped_column(JSON, default=list)
     column_map: Mapped[dict] = mapped_column(JSON, default=dict)
     total_rows: Mapped[int] = mapped_column(Integer, default=0)

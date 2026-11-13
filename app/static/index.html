@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lead Enrichment Engine</title>
-  <link rel="stylesheet" href="/static/styles.css?v=13">
+  <link rel="stylesheet" href="/static/styles.css?v=15">
 </head>
 <body>
 <header>
@@ -12,6 +12,7 @@
   <nav aria-label="Sections">
     <button class="tab active" data-page="settings" aria-current="page">Settings</button>
     <button class="tab" data-page="editor">Email templates</button>
+    <button class="tab" data-page="execute">Execute</button>
   </nav>
 </header>
 
@@ -90,7 +91,45 @@
       </form>
     </section>
   </div>
+  <div id="page-execute" class="page execute">
+    <section class="execute-section" aria-labelledby="execute-title">
+      <h2 id="execute-title">Execute</h2>
+      <form id="execute-form">
+        <label class="field-label" for="execute-file">Input file</label>
+        <div class="execute-controls">
+          <input id="execute-file" type="file" accept=".xlsx,.xlsm,.csv" required>
+          <button id="execute-button" class="primary" type="submit">Execute</button>
+          <button id="execute-pause" type="button" disabled>Pause</button>
+          <button id="execute-cancel" type="button" disabled>Cancel run</button>
+          <button id="execute-resume" type="button" disabled>Resume</button>
+        </div>
+      </form>
+      <p id="execute-msg" role="status">Ready</p>
+      <div class="row execute-progress-heading">
+        <h3 id="execute-job-title">Progress</h3>
+        <span id="execute-percent">0%</span>
+      </div>
+      <progress id="execute-progress" value="0" max="100" aria-label="Enrichment progress"></progress>
+      <p id="execute-counts" class="muted">No run selected</p>
+      <p id="execute-current" class="execute-current" aria-live="polite"></p>
+      <div id="execute-output" class="execute-output hidden">
+        <h3>Output</h3>
+        <p id="execute-output-path"></p>
+        <a id="execute-download" class="button" download>Download Excel</a>
+        <p id="execute-output-error" class="warn" role="alert"></p>
+      </div>
+    </section>
+    <section class="execute-section" aria-labelledby="execute-logs-title">
+      <h2 id="execute-logs-title">Logs</h2>
+      <pre id="execute-logs" tabindex="0" aria-label="Run logs">No logs yet</pre>
+      <a id="execute-log-download" class="button hidden" download>Download full log</a>
+      <div class="execute-history">
+        <label class="field-label" for="execute-job-select">Previous runs</label>
+        <select id="execute-job-select"><option value="">Select a run</option></select>
+      </div>
+    </section>
+  </div>
 </main>
-<script src="/static/app.js?v=15"></script>
+<script src="/static/app.js?v=19"></script>
 </body>
 </html>

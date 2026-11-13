@@ -21,7 +21,9 @@ from app.pipeline.ecommerce import detect_ecommerce
 from app.pipeline.crawler import WebsiteCrawler
 from app.pipeline.email_discovery import business_email_domain, choose_best, published_records
 from app.pipeline.extractors import PeopleExtractor, valid_email
-from app.pipeline.fields import input_columns, prefilled_fields, resolve_fields, search_missing_socials
+from app.pipeline.fields import (
+    input_columns, prefilled_fields, resolve_fields, search_missing_socials, source_columns,
+)
 from app.pipeline import niches as niche_cfg
 from app.pipeline.opener import OpenerGenerator
 from app.pipeline.firmographics import estimate_revenue, location_from_site, traffic_and_revenue
@@ -37,6 +39,9 @@ from app.providers.base import BusinessContext, EnrichmentProvider
 from app.providers.optional import load_optional_providers
 from app.providers.public import (
     DNSProvider, EmailPatternProvider, LinkedInDiscoveryProvider, SearchProvider, SMTPProvider, WebsiteProvider,
+)
+from app.pipeline.verified_email import (
+    DEFAULT_MAILBOXES, MillionVerifier, pick_verified_email, verification_candidates,
 )
 from app.search import SearchService
 from app.verification import DnsVerifier, SmtpVerifier
@@ -71,6 +76,7 @@ class EnrichmentEngine:
         self.target_niches: list[dict[str, str]] = []
         self.ecommerce_only = False
         self.input_columns: dict[str, str] = {}
+        self.source_columns: dict[str, str] = {}
         self.niche_groups: dict[str, str] = {}
         self.opener = OpenerGenerator({**self.audit_cfg.get("classification", {}), **self.audit_cfg.get("opener", {})})
         browser_enabled = "audit" in self.stages and self.audit_cfg.get("browser", {}).get("enabled", True)
@@ -88,6 +94,9 @@ class EnrichmentEngine:
         self.pattern_provider = EmailPatternProvider()
         self.optional_providers: list[EnrichmentProvider] = load_optional_providers(settings, self.http)
         self.verifiers: list[EnrichmentProvider] = [DNSProvider(self.dns), SMTPProvider(self.smtp, self.dns, settings)]
+        self.millionverifier = MillionVerifier(self.http, settings.millionverifier_api_key,
+                                               settings.millionverifier_timeout, store=repo) \
+            if settings.millionverifier_api_key else None
 
     async def aclose(self) -> None:
         if self.browser is not None:
@@ -99,11 +108,13 @@ class EnrichmentEngine:
         """Re-apply current cleaning/selection/scoring rules to completed rows using saved data only
         (no crawling or searching). Returns the number of rows updated."""
         count = 0
+        job = self.repo.get_job(job_id)
+        self.source_columns = source_columns(job.original_columns, self.fields) if job else {}
         for row in self.repo.job_businesses(job_id):
             if row.status != "completed" or row.website is None:
                 continue
             business = Business(**row.business)
-            ctx = BusinessContext(business=business, business_id=row.id,
+            ctx = BusinessContext(business=business, business_id=row.id, original=row.original or {},
                                   log=self._logger(job_id, row.id, business.name),
                                   category_key=self.roles.detect_category(business.category, business.name))
             website = WebsiteResult(**row.website)
@@ -141,6 +152,7 @@ class EnrichmentEngine:
         self.ecommerce_only = niche_cfg.get_ecommerce_only()
         job = self.repo.get_job(job_id)
         self.input_columns = input_columns(job.original_columns, self.fields) if job else {}
+        self.source_columns = source_columns(job.original_columns, self.fields) if job else {}
         self.niche_groups = niche_cfg.get_groups()
         self.classifier.taxonomy = niche_cfg.taxonomy()
         labels = "; ".join(f"{target['domain']} / {target['niche']}" for target in self.target_niches)
@@ -190,7 +202,7 @@ class EnrichmentEngine:
             return
         business = Business(**row.business)
         jlog = self._logger(job_id, business_id, business.name)
-        ctx = BusinessContext(business=business, log=jlog, business_id=business_id,
+        ctx = BusinessContext(business=business, log=jlog, business_id=business_id, original=row.original or {},
                               category_key=self.roles.detect_category(business.category, business.name))
         try:
             await self._enrich(row, ctx)
@@ -219,6 +231,9 @@ class EnrichmentEngine:
         if prefilled:
             jlog("Kept from input (not looked up): " + ", ".join(
                 self.fields[k].get("label", k) for k in self.fields if k in prefilled))
+        if self._verify_enabled(self.fields) and stages.issubset({"verified_email"}):
+            await self._verify_only_row(ctx, update)
+            return
 
         # 1. Website discovery
         if row.website is None:
@@ -436,6 +451,8 @@ class EnrichmentEngine:
             crawl_phones=list(crawl.phones if crawl else []),
             socials=list(crawl.socials if crawl else []) + list(ctx.socials), decision_maker=dm,
         )
+        if "verified_email" in fields or "verified_email_outcome" in fields:
+            self._set_verified(fields, *await self._verified_email(ctx, fields))
         now = utcnow()
         update(
             status="completed", result=result, fields=fields, emails=[r.model_dump(mode="json") for r in records], error=None,
@@ -447,6 +464,57 @@ class EnrichmentEngine:
         if self.on_row_done:
             try:
                 self.on_row_done(bid, b.row_index)
+            except Exception:  # noqa: BLE001 - output writing must not fail the row
+                log.exception("on_row_done callback failed")
+
+    @staticmethod
+    def _verify_enabled(fields: dict[str, Any]) -> bool:
+        return any((fields.get(k) or {}).get("enabled") for k in ("verified_email", "verified_email_outcome"))
+
+    @staticmethod
+    def _set_verified(fields: dict[str, Any], verified: str, outcome: str) -> None:
+        if "verified_email" in fields:
+            fields["verified_email"] = verified
+        if "verified_email_outcome" in fields:
+            fields["verified_email_outcome"] = outcome
+
+    async def _verified_email(self, ctx: BusinessContext, resolved: dict[str, Any]) -> tuple[str, str]:
+        """Verify the row's Decision Maker / Support Mails cells: looked up in this run, else taken from the input."""
+        cfg = (ctx.fields or self.fields).get("verified_email") or {}
+
+        def cell(key: str) -> str:
+            if key in resolved:
+                return str(resolved[key] or "")
+            return str(ctx.original.get(self.source_columns.get(key, "")) or "")
+
+        candidates = verification_candidates(cell("decision_makers"), cell("support_mails"),
+                                             cfg.get("mailboxes") or DEFAULT_MAILBOXES)
+        if not candidates:
+            ctx.log("Verified email: no decision-maker or support email to verify")
+            return "", "no email to verify"
+        if self.millionverifier is None:
+            ctx.log("Verified email: LEE_MILLIONVERIFIER_API_KEY not set, nothing verified")
+            return "", "not checked: API key not set"
+        verified, outcome = await pick_verified_email(candidates, self.millionverifier, cfg.get("accept") or ["ok"],
+                                                      int(cfg.get("max_checks", 4)), ctx.log)
+        ctx.log(f"Verified email: {verified or 'none verified'}")
+        return verified, outcome
+
+    async def _verify_only_row(self, ctx: BusinessContext, update) -> None:  # noqa: ANN001
+        fields: dict[str, Any] = {"website": ctx.business.website or ""}
+        fields.update({k: "" for k in ("verified_email", "verified_email_outcome")
+                       if (ctx.fields.get(k) or {}).get("enabled")})
+        if self._verify_enabled(ctx.fields):
+            update(status="verifying")
+            self._set_verified(fields, *await self._verified_email(ctx, {}))
+        verified = fields.get("verified_email", "")
+        update(status="completed", fields=fields, error=None, email_found=bool(verified),
+               email_status="valid" if verified else None, email_confidence=1.0 if verified else None,
+               enriched_at=utcnow())
+        ctx.log(f"Completed: verified email {verified or 'not found'}")
+        if self.on_row_done:
+            try:
+                self.on_row_done(ctx.business_id, ctx.business.row_index)
             except Exception:  # noqa: BLE001 - output writing must not fail the row
                 log.exception("on_row_done callback failed")
 

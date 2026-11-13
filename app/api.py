@@ -18,6 +18,7 @@ from app.db import Repository
 from app import email_templates
 from app.email_check import EmailVerificationService
 from app.logging_setup import setup_logging
+from app.output_writer import OutputWriter
 from app.pipeline import niches
 from app.pipeline.exporter import (
     build_rows, build_verified_workbook, build_workbook, to_csv_bytes, verified_csv_bytes,
@@ -27,6 +28,7 @@ from app.pipeline.orchestrator import EnrichmentEngine
 
 log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "EnrichedData"
 
 
 class JobManager:
@@ -34,6 +36,13 @@ class JobManager:
         self.engine = engine
         self.tasks: dict[int, asyncio.Task] = {}
         self.stops: dict[int, asyncio.Event] = {}
+        self.stop_status: dict[int, str] = {}
+        self.writers: dict[int, OutputWriter] = {}
+
+    def output_path(self, job_id: int) -> Path:
+        job = self.engine.repo.get_job(job_id)
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(job.filename).stem).strip("_")[:80] or "leads"
+        return OUTPUT_DIR / f"{stem}_job_{job_id}.xlsx"
 
     def is_running(self, job_id: int) -> bool:
         task = self.tasks.get(job_id)
@@ -42,9 +51,22 @@ class JobManager:
     def start(self, job_id: int) -> bool:
         if self.is_running(job_id):
             return False
+        if any(not task.done() for task in self.tasks.values()):
+            raise ValueError("Stop the active run before starting another file")
+        engine = EnrichmentEngine(self.engine.settings, self.engine.repo)
+        writer = OutputWriter(engine.repo, job_id, self.output_path(job_id), engine.fields,
+                              min_interval=engine.settings.output_save_interval)
+        self.writers[job_id] = writer
+
+        def row_done(business_id: int, row_index: int) -> None:
+            writer.mark_dirty()
+            writer.save()
+
+        engine.on_row_done = row_done
         stop = asyncio.Event()
         self.stops[job_id] = stop
-        task = asyncio.create_task(self.engine.run_job(job_id, stop))
+        self.stop_status.pop(job_id, None)
+        task = asyncio.create_task(self._run(job_id, engine, writer, stop))
 
         def _done(t: asyncio.Task) -> None:
             if not t.cancelled() and t.exception():
@@ -54,19 +76,56 @@ class JobManager:
         self.tasks[job_id] = task
         return True
 
-    def pause(self, job_id: int) -> bool:
+    async def _run(self, job_id: int, engine: EnrichmentEngine, writer: OutputWriter,
+                   stop: asyncio.Event) -> None:
+        try:
+            writer.mark_dirty()
+            await asyncio.to_thread(writer.save, force=True)
+            await engine.run_job(job_id, stop)
+        except asyncio.CancelledError:
+            status = self.stop_status.pop(job_id, "paused")
+            engine.repo.set_job_status(job_id, status)
+            engine.repo.add_log(job_id, f"Enrichment {status}")
+            raise
+        except Exception as exc:
+            engine.repo.set_job_status(job_id, "failed")
+            engine.repo.add_log(job_id, f"Run failed: {type(exc).__name__}: {exc}", "ERROR")
+            raise
+        finally:
+            try:
+                writer.mark_dirty()
+                await asyncio.to_thread(writer.save, force=True)
+                engine.repo.add_log(job_id, f"Output save failed: {writer.last_error}" if writer.last_error
+                                    else f"Output saved: {writer.out_path}", "ERROR" if writer.last_error else "INFO")
+            finally:
+                await engine.aclose()
+
+    async def _interrupt(self, job_id: int, status: str) -> bool:
+        task = self.tasks.get(job_id)
         stop = self.stops.get(job_id)
-        if stop and self.is_running(job_id):
-            stop.set()
-            return True
-        return False
+        if not task or task.done() or not stop:
+            return False
+        self.stop_status[job_id] = status
+        stop.set()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return True
+
+    async def pause(self, job_id: int) -> bool:
+        return await self._interrupt(job_id, "paused")
+
+    async def cancel(self, job_id: int) -> bool:
+        return await self._interrupt(job_id, "cancelled")
 
     async def shutdown(self) -> None:
         for stop in self.stops.values():
             stop.set()
         running = [t for t in self.tasks.values() if not t.done()]
         if running:
-            await asyncio.wait(running, timeout=20)
+            _, pending = await asyncio.wait(running, timeout=20)
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*running, return_exceptions=True)
 
 
 @asynccontextmanager
@@ -82,11 +141,8 @@ async def lifespan(app: FastAPI):
     app.state.verify_tasks = {}
     app.state.port25 = None
     for job_id in repo.jobs_with_status("running"):
-        if settings.auto_resume:
-            log.info("Resuming interrupted job %s", job_id)
-            manager.start(job_id)
-        else:
-            repo.set_job_status(job_id, "paused")
+        repo.set_job_status(job_id, "paused")
+        log.info("Interrupted job %s paused; explicit start required", job_id)
     yield
     for task in app.state.verify_tasks.values():
         task.cancel()
@@ -110,11 +166,16 @@ def _job_or_404(job_id: int):
 
 
 def _job_dict(job) -> dict:
+    manager = app.state.manager
+    output = manager.output_path(job.id)
+    writer = manager.writers.get(job.id)
     return {
         "id": job.id, "filename": job.filename, "status": job.status,
         "running": app.state.manager.is_running(job.id), "total_rows": job.total_rows,
         "duplicates": job.duplicates, "created_at": job.created_at.isoformat() if job.created_at else None,
         "column_map": job.column_map,
+        "output_path": str(output), "output_available": output.is_file(),
+        "output_error": writer.last_error if writer else None,
     }
 
 
@@ -165,15 +226,33 @@ def job_detail(job_id: int) -> dict:
 
 @app.post("/api/jobs/{job_id}/start")
 async def start_job(job_id: int) -> dict:
-    _job_or_404(job_id)
-    started = app.state.manager.start(job_id)
+    job = _job_or_404(job_id)
+    if job.status == "cancelled":
+        raise HTTPException(409, "This run was cancelled. Upload the file again to start a new run.")
+    started = _niche_call(app.state.manager.start, job_id)
     return {"started": started}
+
+
+@app.get("/api/jobs/{job_id}/output")
+def job_output(job_id: int) -> FileResponse:
+    _job_or_404(job_id)
+    output = app.state.manager.output_path(job_id)
+    if not output.is_file():
+        raise HTTPException(404, "Output has not been saved yet")
+    return FileResponse(output, filename=output.name,
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.post("/api/jobs/{job_id}/pause")
 async def pause_job(job_id: int) -> dict:
     _job_or_404(job_id)
-    return {"pausing": app.state.manager.pause(job_id)}
+    return {"pausing": await app.state.manager.pause(job_id)}
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+async def cancel_job(job_id: int) -> dict:
+    _job_or_404(job_id)
+    return {"cancelled": await app.state.manager.cancel(job_id)}
 
 
 @app.post("/api/jobs/{job_id}/retry-failed")
@@ -320,6 +399,21 @@ def job_logs(job_id: int, after_id: int = 0, limit: int = Query(200, le=1000)) -
     return [{"id": e.id, "ts": e.ts.replace(tzinfo=dt.timezone.utc).astimezone().strftime("%H:%M:%S"),
              "level": e.level, "message": e.message}
             for e in _repo().get_logs(job_id, after_id, limit)]
+
+
+@app.get("/api/jobs/{job_id}/logs/download")
+def download_job_logs(job_id: int) -> Response:
+    _job_or_404(job_id)
+    lines = []
+    cursor = -1
+    while True:
+        entries = _repo().get_logs(job_id, cursor, 1000)
+        if not entries:
+            break
+        lines.extend(f"{entry.ts.isoformat()} [{entry.level}] {entry.message}" for entry in entries)
+        cursor = entries[-1].id
+    return Response("\n".join(lines), media_type="text/plain",
+                    headers={"Content-Disposition": f'attachment; filename="job_{job_id}_logs.txt"'})
 
 
 @app.get("/api/jobs/{job_id}/leads")

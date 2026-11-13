@@ -76,7 +76,7 @@ def test_resolve_fields_only_enabled():
     out = resolve_fields(fields, business=Business(row_index=0, name="X", website="https://x.com", domain="x.com"), snap=snap,
                          audit=audit, firmo=firmo, people=[], records=[], crawl_emails=[], socials=[])
     assert out["website"] == "https://x.com" and out["reasons_of_outreach"].startswith("[Very high]")
-    assert out["support_mails"] == "info@x.com, support@x.com"
+    assert out["support_mails"] == "support@x.com, jane@x.com, info@x.com"
     assert out["social_handles"] == "https://linkedin.com/company/x, https://instagram.com/x"
     assert out["avg_ticket_cost"] == "20.00 USD" and out["country"] == "United States" and out["state"] == "Texas"
     assert out["est_revenue"] == "$30K/mo (est.)" and "visitors" not in out and "decision_makers" not in out
@@ -113,14 +113,15 @@ def test_output_writer_fills_matching_input_columns(tmp_path: Path, settings):
     ws = wb["Leads"]
     headers = [c.value for c in ws[1]]
     expected = ["Subcategory" if header == "Sub Category" else header for header in HEADERS]
-    assert headers[:13] == expected and headers[13:] == ["Business Name", "Business Type", "E-commerce", "Phone Number", "personalized line", "Email Message", "Important Points of Business", "Enrichment Status"]
+    assert headers[:13] == expected and headers[13:] == ["Business Name", "Business Type", "E-commerce", "Verified Email", "Verify Email Outcome", "Phone Number", "personalized line", "Email Message", "Important Points of Business", "Enrichment Status"]
     r1 = [c.value for c in ws[2]]
     assert r1[3] == "Health & Wellness" and r1[4] == "Sports Nutrition" and r1[14] == "Manufacturer"
-    assert r1[0] == "https://good.com/" and r1[12] == "No significant issues found" and r1[20] == "Done"
-    assert r1[16] == "+14164897663, +16475550123" and ws.cell(2, 17).data_type == "s"
-    assert r1[17] == "Your focus on busy professionals feels refreshingly practical."
+    assert r1[0] == "https://good.com/" and r1[12] == "No significant issues found" and r1[22] == "Done"
+    assert r1[16] in (None, "") and r1[17] in (None, "")
+    assert r1[18] == "+14164897663, +16475550123" and ws.cell(2, 19).data_type == "s"
+    assert r1[19] == "Your focus on busy professionals feels refreshingly practical."
     r2 = [c.value for c in ws[3]]
-    assert r2[0] == "bad.com" and r2[20].startswith("Failed: ConnectError")
+    assert r2[0] == "bad.com" and r2[22].startswith("Failed: ConnectError")
     audit_rows = list(wb["Audit Details"].iter_rows(min_row=2, values_only=True))
     assert any(row[0] == "https://good.com/" and row[6] == "no About page" for row in audit_rows)
     assert any(row[3] == "Personalized line" and row[7] == "https://good.com/about/" for row in audit_rows)

@@ -15,6 +15,8 @@
 #   avg_ticket_cost    -> site snapshot (catalog prices)
 #   decision_makers    -> full crawl + people + email discovery (+ optional web search)
 #   support_mails      -> full crawl
+#   verified_email     -> nothing crawled: MillionVerifier (LEE_MILLIONVERIFIER_API_KEY) checks the addresses in the
+#                         row's Decision Maker and Support Mails columns (from the input file or from this run)
 #   social_handles     -> site snapshot (profile links), optional search fallback
 #   reasons_of_outreach-> site snapshot + audit (+ browser audit when enabled in audit.yaml); only the
 #                         Business Type's important points (config/domains/<category>.yaml) are reported
@@ -25,22 +27,22 @@ fields:
     enabled: true          # always written: it is the row key
     label: "Website"
   business_name:
-    enabled: true          # how to address the business; Shopify store name, og:site_name, else input name/domain
+    enabled: false          # how to address the business; Shopify store name, og:site_name, else input name/domain
     label: "Business Name"
   country:
-    enabled: true
+    enabled: false
     label: "Country"
   state:
-    enabled: true
+    enabled: false
     label: "State"
   category:
-    enabled: true
+    enabled: false
     label: "Category"
   sub_category:
-    enabled: true
+    enabled: false
     label: "Subcategory"
   business_type:
-    enabled: true
+    enabled: false
     label: "Business Type"
     # Keyword fallback when AI classification is off. Keys must stay the eight fixed business types.
     types:
@@ -53,42 +55,53 @@ fields:
       Asset Owner / Lessor: ["for rent", "equipment rental", "vacation rental", "leasing", "rent our"]
       Intermediary / Broker: ["brokerage", "insurance broker", "mortgage broker", "business broker", "on commission"]
   ecommerce:
-    enabled: true
+    enabled: false
     label: "E-commerce"   # Yes/No from store signals (platform, catalog, product data, cart), not AI
   visitors:
-    enabled: true
+    enabled: false
     label: "Visitors"
   avg_ticket_cost:
-    enabled: true
+    enabled: false
     label: "Avg. Ticket Cost"
     statistic: median        # median | mean
   revenue:
-    enabled: true
+    enabled: false
     label: "Revenue"
     search_queries:
       - '"{brand}" "{domain}" reported revenue annual report'
       - '"{brand}" annual revenue financial results'
   est_revenue:
-    enabled: true
+    enabled: false
     label: "Est Revenue"
     search_queries:
       - '"{brand}" "{domain}" estimated revenue'
       - '"{brand}" revenue growjo OR zoominfo OR rocketreach'
     conversion_rate: 0.015   # used only when no revenue figure is found online
   decision_makers:
-    enabled: true
+    enabled: false
     label: "Decision Maker Name:Contact Array"
     roles: ["CEO", "Founder", "Co-Founder", "Owner", "CTO", "CMO", "COO", "President", "Managing Director"]
     max: 5
     format: "{role}:{email}"   # {role} {name} {email} {linkedin}
   support_mails:
-    enabled: true
+    enabled: false
     label: "Support Mails"
-  phone:
+  verified_email:
     enabled: true
+    label: "Verified Email"
+    # Decision-maker emails first (ones marked "(guessed)" are skipped), then every Support Mails address
+    # one by one, these mailboxes first. The first address that passes is written; blank when none does.
+    mailboxes: [support, info]
+    accept: [ok]             # MillionVerifier results that count as verified (ok | catch_all)
+    max_checks: 7            # API credits spent per business at most
+  verified_email_outcome:
+    enabled: true
+    label: "Verify Email Outcome"  # each checked address: result (ok/catch_all/invalid/unknown) and DB cache or API call
+  phone:
+    enabled: false
     label: "Phone Number"
   social_handles:
-    enabled: true
+    enabled: false
     label: "Social Media Handles"
     format: urls             # names (Linkedin, Facebook, ...) | urls
     search_missing: true
@@ -97,10 +110,10 @@ fields:
     enabled: false
     label: "Reasons of Outreach"
   personalized_line:
-    enabled: true
+    enabled: false
     label: "personalized line"
   email_message:
-    enabled: true
+    enabled: false
     label: "Email Message"       # template selected in the dashboard, from config/email_templates.xml
   important_points:
     enabled: false

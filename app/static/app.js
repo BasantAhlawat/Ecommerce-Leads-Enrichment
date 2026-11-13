@@ -309,6 +309,211 @@ textarea.addEventListener("keydown", (e) => {
   }
 });
 
+const execution = { jobId: null, afterId: 0, lines: [], busy: false, running: false,
+                    polling: false, timer: null, generation: 0, pausing: false, canResume: false };
+
+function executeMessage(text, error = false) {
+  $("#execute-msg").textContent = text;
+  $("#execute-msg").className = error ? "warn" : "muted";
+}
+
+function executeControls() {
+  $("#execute-file").disabled = execution.busy;
+  $("#execute-button").disabled = execution.busy || execution.running || !$("#execute-file").files.length;
+  $("#execute-pause").disabled = execution.busy || !execution.running || execution.pausing;
+  $("#execute-cancel").disabled = execution.busy || !execution.running;
+  $("#execute-resume").disabled = execution.busy || execution.running || !execution.canResume;
+  $("#execute-job-select").disabled = execution.busy || execution.running;
+}
+
+async function loadExecutionJobs() {
+  const jobs = await api("/api/jobs");
+  const select = $("#execute-job-select");
+  const placeholder = el("option", "Select a run");
+  placeholder.value = "";
+  select.replaceChildren(placeholder, ...jobs.map((job) => {
+    const option = el("option", `#${job.id} - ${job.filename} - ${job.status}`);
+    option.value = job.id;
+    return option;
+  }));
+  select.value = execution.jobId || "";
+  return jobs;
+}
+
+function displayExecution(job) {
+  const stats = job.stats;
+  execution.running = job.running;
+  execution.canResume = !job.running && (job.status === "paused" || job.status === "pending");
+  if (!job.running) execution.pausing = false;
+  $("#execute-job-title").textContent = `#${job.id} - ${job.filename}`;
+  $("#execute-progress").value = stats.progress || 0;
+  $("#execute-percent").textContent = `${Math.round(stats.progress || 0)}%`;
+  const processed = (stats.completed || 0) + (stats.skipped || 0) + (stats.failed || 0);
+  $("#execute-counts").textContent = `${processed} / ${stats.businesses} rows - ${stats.completed || 0} completed - ${stats.skipped || 0} skipped - ${stats.failed || 0} failed - ${stats.duplicates || 0} duplicates`;
+  executeMessage(execution.pausing ? "Stopping active requests..." :
+    job.running ? "Running" : job.status === "completed" ? "Run completed" :
+    job.status === "paused" ? "Paused" : job.status === "cancelled" ? "Run cancelled. Partial output saved." :
+    job.status === "failed" ? "Run failed. See logs." : "Ready to resume", job.status === "failed");
+  $("#execute-output").classList.remove("hidden");
+  $("#execute-output-path").textContent = job.output_path;
+  $("#execute-download").classList.toggle("hidden", !job.output_available);
+  $("#execute-download").href = `/api/jobs/${job.id}/output`;
+  $("#execute-output-error").textContent = job.output_error || "";
+  $("#execute-log-download").classList.remove("hidden");
+  $("#execute-log-download").href = `/api/jobs/${job.id}/logs/download`;
+  const option = $("#execute-job-select").querySelector(`option[value="${job.id}"]`);
+  if (option) option.textContent = `#${job.id} - ${job.filename} - ${job.status}`;
+  executeControls();
+}
+
+async function pollExecution() {
+  if (!execution.jobId || execution.polling) return;
+  execution.polling = true;
+  const jobId = execution.jobId;
+  const generation = execution.generation;
+  let retry = false;
+  try {
+    const [job, logs] = await Promise.all([
+      api(`/api/jobs/${jobId}`),
+      api(`/api/jobs/${jobId}/logs?after_id=${execution.afterId}&limit=1000`),
+    ]);
+    if (generation !== execution.generation) return;
+    displayExecution(job);
+    const viewer = $("#execute-logs");
+    const follow = viewer.scrollHeight - viewer.scrollTop - viewer.clientHeight < 40;
+    if (logs.length) {
+      execution.afterId = logs[logs.length - 1].id;
+      execution.lines.push(...logs.map((entry) => `${entry.ts} [${entry.level}] ${entry.message}`));
+      execution.lines = execution.lines.slice(-3000);
+      viewer.textContent = execution.lines.join("\n");
+      const current = [...logs].reverse().find((entry) => entry.message.includes(" | "));
+      if (current) $("#execute-current").textContent = current.message;
+      if (follow) viewer.scrollTop = viewer.scrollHeight;
+    }
+    retry = job.running || logs.length === 1000;
+  } catch (err) {
+    if (generation === execution.generation) {
+      executeMessage(`Could not refresh: ${err.message}`, true);
+      retry = true;
+    }
+  } finally {
+    execution.polling = false;
+    if (generation !== execution.generation) {
+      pollExecution();
+    } else if (retry) {
+      execution.timer = setTimeout(pollExecution, 1500);
+    }
+  }
+}
+
+function watchExecution(jobId) {
+  clearTimeout(execution.timer);
+  execution.generation += 1;
+  execution.jobId = Number(jobId);
+  execution.afterId = 0;
+  execution.lines = [];
+  execution.pausing = false;
+  $("#execute-logs").textContent = "Loading logs...";
+  $("#execute-current").textContent = "";
+  localStorage.setItem("lee-execute-job", String(jobId));
+  $("#execute-job-select").value = String(jobId);
+  pollExecution();
+}
+
+$("#execute-file").addEventListener("change", executeControls);
+$("#execute-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const file = $("#execute-file").files[0];
+  if (!file || execution.busy || execution.running) return;
+  execution.busy = true;
+  executeControls();
+  executeMessage("Importing file...");
+  let job;
+  try {
+    const body = new FormData();
+    body.append("file", file);
+    job = await api("/api/jobs", { method: "POST", body });
+    const result = await api(`/api/jobs/${job.id}/start`, { method: "POST" });
+    if (!result.started) throw new Error("This run is already active");
+    execution.running = true;
+    watchExecution(job.id);
+    await loadExecutionJobs();
+  } catch (err) {
+    if (job) {
+      execution.jobId = job.id;
+      execution.canResume = true;
+      localStorage.setItem("lee-execute-job", String(job.id));
+    }
+    executeMessage(`Could not execute: ${err.message}`, true);
+  } finally {
+    execution.busy = false;
+    executeControls();
+  }
+});
+
+$("#execute-pause").addEventListener("click", async () => {
+  execution.busy = true;
+  execution.pausing = true;
+  executeControls();
+  try {
+    const result = await api(`/api/jobs/${execution.jobId}/pause`, { method: "POST" });
+    execution.pausing = false;
+    execution.running = false;
+    executeMessage(result.pausing ? "Paused. Active requests stopped." : "Run is no longer active");
+  } catch (err) {
+    execution.pausing = false;
+    executeMessage(`Could not pause: ${err.message}`, true);
+  } finally {
+    execution.busy = false;
+    executeControls();
+  }
+});
+
+$("#execute-cancel").addEventListener("click", async () => {
+  if (!execution.jobId || !window.confirm("Cancel this run? Partial output will be saved; this run cannot be resumed.")) return;
+  execution.busy = true;
+  executeControls();
+  try {
+    const result = await api(`/api/jobs/${execution.jobId}/cancel`, { method: "POST" });
+    execution.running = false;
+    executeMessage(result.cancelled ? "Run cancelled. Partial output saved." : "Run is no longer active");
+    await pollExecution();
+    await loadExecutionJobs();
+  } catch (err) {
+    executeMessage(`Could not cancel: ${err.message}`, true);
+  } finally {
+    execution.busy = false;
+    executeControls();
+  }
+});
+
+$("#execute-resume").addEventListener("click", async () => {
+  execution.busy = true;
+  executeControls();
+  try {
+    await api(`/api/jobs/${execution.jobId}/start`, { method: "POST" });
+    execution.running = true;
+    watchExecution(execution.jobId);
+  } catch (err) {
+    executeMessage(`Could not resume: ${err.message}`, true);
+  } finally {
+    execution.busy = false;
+    executeControls();
+  }
+});
+
+$("#execute-job-select").addEventListener("change", (event) => {
+  if (event.target.value) watchExecution(event.target.value);
+});
+
+async function loadExecution() {
+  executeControls();
+  const jobs = await loadExecutionJobs();
+  const stored = Number(localStorage.getItem("lee-execute-job"));
+  const job = jobs.find((entry) => entry.running) || jobs.find((entry) => entry.id === stored);
+  if (job) watchExecution(job.id);
+}
+
 // ---------------------------------------------------------------- e-commerce filter
 async function loadWebsiteFilter() {
   const data = await api("/api/niches");
@@ -341,3 +546,4 @@ loadFields().catch((err) => status("#fields-msg", `Could not load columns: ${err
 loadTemplates()
   .then(() => openTemplate(state.selected || (state.templates[0] && state.templates[0].name) || null))
   .catch((err) => status("#template-msg", `Could not load templates: ${err.message}`, true));
+loadExecution().catch((err) => executeMessage(`Could not load runs: ${err.message}`, true));

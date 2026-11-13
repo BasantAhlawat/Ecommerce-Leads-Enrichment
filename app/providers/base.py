@@ -28,6 +28,7 @@ class BusinessContext:
     audit: AuditReport | None = None
     firmographics: Firmographics | None = None
     fields: dict[str, Any] = field(default_factory=dict)  # row's fields still to look up (prefilled ones disabled)
+    original: dict[str, Any] = field(default_factory=dict)  # the input row as uploaded
     stages: set[str] = field(default_factory=set)
     log: Callable[[str], None] = lambda _m: None
 
